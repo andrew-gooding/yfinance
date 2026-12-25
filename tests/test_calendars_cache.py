@@ -3,6 +3,9 @@
 import unittest
 from unittest.mock import Mock, patch
 
+import requests
+
+from yfinance._http import HTTPError
 from yfinance.calendars import Calendars
 
 
@@ -96,6 +99,24 @@ class TestCalendarCache(unittest.TestCase):
                          [["BIG"], ["SMALL", "BIG"], ["NEW"]])
         self.assertEqual(screen.call_count, 3)
         self.assertEqual(post.call_count, 3)
+
+    def test_earnings_returned_when_most_active_lookup_fails(self):
+        # A user-supplied requests.Session raises requests' own HTTPError
+        for error in (HTTPError, requests.exceptions.HTTPError):
+            with self.subTest(error=error), \
+                    patch("yfinance.calendars.screen", side_effect=error("HTTP Error 500")), \
+                    patch.object(self.calendars._data, "post", return_value=_earnings_response()), \
+                    self.assertLogs("yfinance", "ERROR"):
+                result = self.calendars.get_earnings_calendar(force=True)
+                self.assertEqual(result.index.tolist(), ["ACME"])
+
+    def test_failed_most_active_lookup_ignores_filter_for_other_market_cap(self):
+        quotes = {"quotes": [{"symbol": "BIG", "marketCap": 200_000_000}]}
+        with patch("yfinance.calendars.screen", side_effect=[quotes, HTTPError("HTTP Error 500"), HTTPError("HTTP Error 500")]), \
+                self.assertLogs("yfinance", "ERROR"):
+            big = self.calendars._get_most_active_operands(100_000_000)
+            self.assertIs(self.calendars._get_most_active_operands(100_000_000, force=True), big)
+            self.assertTrue(self.calendars._get_most_active_operands(10_000_000).is_empty)
 
 
 if __name__ == "__main__":

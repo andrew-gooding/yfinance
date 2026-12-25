@@ -7,6 +7,7 @@ from requests import Session, Response, exceptions
 import pandas as pd
 from datetime import datetime, date, timedelta
 
+from ._http import HTTPError
 from .const import _QUERY1_URL_
 from .utils import log_indent_decorator, get_yf_logger, _parse_user_dt
 from .screener import screen
@@ -312,8 +313,10 @@ class Calendars:
 
         try:
             json_raw: dict = screen(query="MOST_ACTIVES", count=200)
-        except exceptions.HTTPError:
+        except (HTTPError, exceptions.HTTPError):  # second is raised by a user's requests.Session
             self._logger.error("Failed to retrieve most active stocks.")
+            if self._most_active_market_cap != _market_cap:
+                return CalendarQuery("or", [])
             return self._most_active_qy
 
         raw = json_raw.get("quotes", [{}])
