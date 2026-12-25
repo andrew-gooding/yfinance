@@ -42,6 +42,17 @@ class TestScreener(unittest.TestCase):
         body = json.loads(mock_post.call_args.kwargs['data'])
         self.assertEqual(body['size'], 100)
 
+    @patch('yfinance.data.YfData.get')
+    def test_predefined_sends_sortAsc_as_sortType(self, mock_get):
+        # Yahoo's predefined endpoint ignores 'sortAsc', it reads 'sortType'.
+        # Without 'sortType' each predefined screen keeps its own order.
+        for sortAsc, sortType in [(True, 'ASC'), (False, 'DESC'), (None, None)]:
+            with self.subTest(sortAsc=sortAsc):
+                screen(self.predefined, sortAsc=sortAsc)
+                params = mock_get.call_args.kwargs['params']
+                self.assertEqual(params.get('sortType'), sortType)
+                self.assertNotIn('sortAsc', params)
+
     def test_no_screener_field_is_two_fields_concatenated(self):
         # A missing comma between two adjacent string literals silently
         # concatenates them into one invalid field (this is how netepsbasic and

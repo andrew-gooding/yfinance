@@ -172,6 +172,11 @@ def screen(query: Union[str, EquityQuery, FundQuery, ETFQuery],
             fields['count'] = fields['size']
             del fields['size']
 
+        # Yahoo ignores 'sortAsc', it reads 'sortType'
+        if sortAsc is not None:
+            fields['sortType'] = 'ASC' if sortAsc else 'DESC'
+        del fields['sortAsc']
+
         params_dict['scrIds'] = query
         for k,v in fields.items():
             if v is not None:
