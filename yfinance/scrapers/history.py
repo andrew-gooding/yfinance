@@ -129,6 +129,8 @@ class HistoryMetadata(Mapping):
     def __getitem__(self, key):
         if key in self._LAZY_KEYS and key not in self._metadata():
             self._price_history._load_history_metadata_trading_periods()
+            # Yahoo omits it for some tickers, e.g. mutual funds
+            return self._metadata().get(key)
         return self._metadata()[key]
 
     def __iter__(self):

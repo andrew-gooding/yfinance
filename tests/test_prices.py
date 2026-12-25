@@ -643,6 +643,31 @@ class TestPriceHistoryOffline(unittest.TestCase):
         df = ph.history(period="5d", interval="1h", prepost=False, raise_errors=True)
         self.assertEqual(len(df), n)
 
+    def test_history_metadata_no_trading_periods(self):
+        # history_metadata always lists 'tradingPeriods', so reading it must
+        # not raise KeyError for tickers where Yahoo omits it.
+        price = [665.75]
+        chart = {"chart": {"result": [{
+            "meta": {"currency": "USD", "symbol": "VFIAX",
+                     "instrumentType": "MUTUALFUND",
+                     "exchangeTimezoneName": "America/New_York",
+                     "gmtoffset": -18000, "dataGranularity": "1d",
+                     "range": "5d", "validRanges": ["1mo", "3mo", "1y", "max"]},
+            "timestamp": [1797517800],
+            "indicators": {"quote": [{"open": price, "high": price, "low": price,
+                                       "close": price, "volume": [0]}],
+                           "adjclose": [{"adjclose": price}]},
+        }], "error": None}}
+        response = mock.MagicMock(text="")
+        response.json.return_value = chart
+        data = mock.MagicMock()
+        data.get.return_value = response
+        data.cache_get.return_value = response
+
+        md = PriceHistory(data, "VFIAX", "America/New_York").get_history_metadata()
+        self.assertIn(("currency", "USD"), md.items())
+        self.assertIn(("tradingPeriods", None), md.items())
+
     def test_max_period_with_truncated_valid_ranges(self):
         # Regression for #2014: Yahoo sometimes returns a truncated
         # validRanges (e.g. ['1d', '5d']) for a ticker. history(period='max')
